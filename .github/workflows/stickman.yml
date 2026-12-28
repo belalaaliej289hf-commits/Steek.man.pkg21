@@ -1,0 +1,22 @@
+name: Build Stickman PS3
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: humbertodias/ps3dev-psl1ght
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile PKG
+        run: |
+          mkdir -p build/pkg/USRDIR
+          ppu-gcc -O3 -mcpu=cell -I$PSL1GHT/ppu/include -L$PSL1GHT/ppu/lib main.c -lrsx -lgcm_sys -lio -lsysutil -lsysmodule -lm -o build/game.elf
+          ppu-strip build/game.elf -o build/game.stripped.elf
+          make_self_npdrm build/game.stripped.elf build/pkg/USRDIR/EBOOT.BIN UP0001-STKM30001_00-0000000000000000
+          python3 -c 'import struct,zlib;w,h=320,176;raw=b"".join([b"\x00"+b"".join([b"\xff\x33\x00\xff" if 130<x<190 and 40<y<130 else b"\x15\x1a\x25\xff" for x in range(w)]) for y in range(h)]);c=lambda t,d:struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff);open("build/pkg/ICON0.PNG","wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack(">IIBBBBB",w,h,8,6,0,0,0))+c(b"IDAT",zlib.compress(raw))+c(b"IEND",b""))'
+          sfo.py --title "Stickman Drive" --appid "STKM30001" -f $PSL1GHT/bin/sfo.xml build/pkg/PARAM.SFO
+          pkg.py --contentid UP0001-STKM30001_00-0000000000000000 build/pkg/ StickmanDrive_PS3.pkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StickmanDrive_PS3
+          path: StickmanDrive_PS3.pkg
